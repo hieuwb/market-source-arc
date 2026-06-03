@@ -1,0 +1,21 @@
+{
+  "name": "market-source-arc",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev:frontend": "npm --workspace frontend run dev",
+    "dev:backend": "npm --workspace backend run dev",
+    "build:frontend": "npm --workspace frontend run build",
+    "start:frontend": "npm --workspace frontend run start",
+    "start:backend": "npm --workspace backend run start",
+    "lint": "npm --workspace frontend run lint",
+    "typecheck": "npm --workspace frontend run typecheck",
+    "compile": "npm --workspace backend run compile",
+    "test": "npm --workspace backend run test",
+    "deploy:arc": "npm --workspace backend run deploy:arc"
+  }
+}
