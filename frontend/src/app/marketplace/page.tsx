@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function MarketplacePage() {
-  return <MarketplaceApp />;
+  return <MarketplaceApp section="market" />;
 }

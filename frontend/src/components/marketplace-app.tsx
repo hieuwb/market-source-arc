@@ -15,6 +15,9 @@ import { UploadPanel } from "@/components/upload-panel";
 import { WalletBar } from "@/components/wallet-bar";
 
 type Tab = "market" | "upload" | "profile";
+type MarketplaceAppProps = {
+  section?: Tab;
+};
 
 function normalizeListing(raw: unknown): Listing {
   const value = raw as Listing & readonly unknown[];
@@ -30,8 +33,7 @@ function normalizeListing(raw: unknown): Listing {
   };
 }
 
-export function MarketplaceApp() {
-  const [tab, setTab] = useState<Tab>("market");
+export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [metadataById, setMetadataById] = useState<Record<string, FileMetadata | null>>({});
   const configured = isMarketplaceConfigured();
@@ -139,10 +141,10 @@ export function MarketplaceApp() {
               Buyers settle in native USDC, sellers withdraw on-chain, and social identity travels with the wallet.
             </p>
             <div className="market-hero-actions">
-              <button className="button market-cta" type="button" onClick={() => setTab("upload")}>
+              <Link className="button market-cta" href="/marketplace/upload">
                 <FileUp size={18} />
                 Create Listing
-              </button>
+              </Link>
               <button className="button ghost market-ghost" type="button" onClick={refresh}>
                 <Zap size={18} />
                 Sync Market
@@ -180,18 +182,18 @@ export function MarketplaceApp() {
         ) : null}
 
         <nav className="tabs" aria-label="Marketplace sections">
-          <button className="tab" data-active={tab === "market"} type="button" onClick={() => setTab("market")}>
-            <Store size={16} /> Marketplace
-          </button>
-          <button className="tab" data-active={tab === "upload"} type="button" onClick={() => setTab("upload")}>
+          <Link className="tab" data-active={section === "market"} href="/marketplace">
+            <Store size={16} /> Market
+          </Link>
+          <Link className="tab" data-active={section === "upload"} href="/marketplace/upload">
             <FileUp size={16} /> Upload
-          </button>
-          <button className="tab" data-active={tab === "profile"} type="button" onClick={() => setTab("profile")}>
+          </Link>
+          <Link className="tab" data-active={section === "profile"} href="/marketplace/profile">
             <UserRound size={16} /> Profile
-          </button>
+          </Link>
         </nav>
 
-        {tab === "market" ? (
+        {section === "market" ? (
           <section className="market-section">
             <div className="panel-header market-panel-header">
               <div>
@@ -212,8 +214,8 @@ export function MarketplaceApp() {
           </section>
         ) : null}
 
-        {tab === "upload" ? <UploadPanel onCreated={refresh} /> : null}
-        {tab === "profile" ? (
+        {section === "upload" ? <UploadPanel onCreated={refresh} /> : null}
+        {section === "profile" ? (
           <ProfilePanel listings={listings} metadataById={metadataById} refreshKey={refreshKey} onChanged={refresh} />
         ) : null}
       </div>
