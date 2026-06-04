@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, FileUp, Store, UserRound } from "lucide-react";
+import { Boxes, Code2, FileUp, ShieldCheck, Sparkles, Store, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useReadContract, useReadContracts } from "wagmi";
@@ -10,6 +10,7 @@ import { FileMetadata, Listing, isMarketplaceConfigured, marketplaceAbi, marketp
 import { ListingCard } from "@/components/listing-card";
 import { LogoMark } from "@/components/logo-mark";
 import { ProfilePanel } from "@/components/profile-panel";
+import { SocialConnectPanel } from "@/components/social-connect-panel";
 import { UploadPanel } from "@/components/upload-panel";
 import { WalletBar } from "@/components/wallet-bar";
 
@@ -126,27 +127,49 @@ export function MarketplaceApp() {
       </header>
 
       <div className="container">
-        <section className="hero">
-          <div>
-            <h1>Buy and sell source files on Arc.</h1>
+        <section className="market-hero">
+          <div className="market-hero-copy">
+            <div className="market-eyebrow">
+              <Sparkles size={16} />
+              Source commerce command center
+            </div>
+            <h1>Trade compact source files with native Arc settlement.</h1>
             <p>
-              List small source files without storage tokens, settle sales in Arc native USDC,
-              and keep listings and purchases verifiable on Arcscan.
+              List scripts, configs, snippets, and templates as inline source metadata.
+              Buyers settle in native USDC, sellers withdraw on-chain, and social identity travels with the wallet.
             </p>
+            <div className="market-hero-actions">
+              <button className="button market-cta" type="button" onClick={() => setTab("upload")}>
+                <FileUp size={18} />
+                Create Listing
+              </button>
+              <button className="button ghost market-ghost" type="button" onClick={refresh}>
+                <Zap size={18} />
+                Sync Market
+              </button>
+            </div>
+            <div className="market-badges">
+              <span><ShieldCheck size={15} /> Arc Testnet</span>
+              <span><Code2 size={15} /> 8 KB inline source</span>
+              <span><Store size={15} /> Native USDC</span>
+            </div>
           </div>
-          <div className="stats">
-            <div className="stat">
-              <span className="stat-value">{listings.length}</span>
-              <span className="stat-label">Listings</span>
+          <div className="market-hero-side">
+            <div className="market-stat-grid">
+              <div className="market-stat">
+                <span>{listings.length}</span>
+                <small>Total listings</small>
+              </div>
+              <div className="market-stat">
+                <span>{activeListings.length}</span>
+                <small>Active now</small>
+              </div>
+              <div className="market-stat">
+                <span>{totalVolume === BigInt(0) ? "0" : "Live"}</span>
+                <small>Native USDC</small>
+              </div>
             </div>
-            <div className="stat">
-              <span className="stat-value">{activeListings.length}</span>
-              <span className="stat-label">Active</span>
-            </div>
-            <div className="stat">
-              <span className="stat-value">{totalVolume === BigInt(0) ? "0" : "Live"}</span>
-              <span className="stat-label">Native USDC</span>
-            </div>
+            <SocialConnectPanel compact />
           </div>
         </section>
 
@@ -169,10 +192,10 @@ export function MarketplaceApp() {
         </nav>
 
         {tab === "market" ? (
-          <section>
-            <div className="panel-header">
+          <section className="market-section">
+            <div className="panel-header market-panel-header">
               <div>
-                <div className="panel-title">Marketplace</div>
+                <div className="panel-title">Live Marketplace</div>
                 <div className="muted">Newest active inline source files listed on Arc.</div>
               </div>
               <button className="button ghost" type="button" onClick={refresh}>
@@ -181,7 +204,7 @@ export function MarketplaceApp() {
             </div>
             {isLoading ? <div className="empty">Loading listings...</div> : null}
             {!isLoading && activeListings.length === 0 ? <div className="empty">No active listings yet.</div> : null}
-            <div className="grid">
+            <div className="grid market-grid">
               {activeListings.map((listing) => (
                 <ListingCard key={listing.id.toString()} listing={listing} metadata={metadataById[listing.id.toString()]} onChanged={refresh} />
               ))}

@@ -7,6 +7,7 @@ import { arcExplorerTx, arcTestnet } from "@/lib/arc";
 import { formatUsdc18, shortAddress } from "@/lib/format";
 import { ipfsToGateway } from "@/lib/ipfs";
 import { FileMetadata, Listing, isMarketplaceConfigured, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
+import { SocialConnectPanel } from "@/components/social-connect-panel";
 
 type ProfilePanelProps = {
   listings: Listing[];
@@ -118,6 +119,7 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
           <Banknote size={17} />
           Withdraw
         </button>
+        <SocialConnectPanel compact />
       </section>
 
       <section className="panel">

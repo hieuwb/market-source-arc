@@ -101,7 +101,7 @@ export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) 
       <div className="listing-footer">
         <span className="price">{formatUsdc18(listing.price)} USDC</span>
         {canDownload ? (
-          <a className="button secondary" href={downloadUrl} target="_blank" rel="noreferrer" title="Download from IPFS gateway">
+          <a className="button secondary" href={downloadUrl} target="_blank" rel="noreferrer" title="Download source file">
             <Download size={17} />
             Download
           </a>
