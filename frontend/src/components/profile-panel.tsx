@@ -47,6 +47,17 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
       enabled: isMarketplaceConfigured() && Boolean(address),
     },
   });
+  const { data: withdrawFeeBps } = useReadContract({
+    address: marketplaceAddress,
+    abi: marketplaceAbi,
+    functionName: "withdrawFeeBps",
+    chainId: arcTestnet.id,
+    query: {
+      enabled: isMarketplaceConfigured(),
+    },
+  });
+  const netWithdrawAmount =
+    balance && withdrawFeeBps !== undefined ? balance - (balance * withdrawFeeBps) / BigInt(10_000) : balance;
 
   useEffect(() => {
     if (!address || !publicClient || !isMarketplaceConfigured() || !marketplaceAddress) {
@@ -148,8 +159,12 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
       <section className="panel profile-panel">
         <div className="panel-title">Account</div>
         <p className="hash">{address}</p>
-        <p className="muted">Withdrawable seller balance</p>
+        <p className="muted">Withdrawable seller balance before withdrawal fee</p>
         <div className="price">{formatUsdc18(balance)} USDC</div>
+        <p className="muted">
+          Estimated wallet payout after {Number(withdrawFeeBps || BigInt(0)) / 100}% withdraw fee:{" "}
+          <strong>{formatUsdc18(netWithdrawAmount)} USDC</strong>
+        </p>
         {status ? <div className="notice">{status} {txHash ? <a href={arcExplorerTx(txHash)} target="_blank" rel="noreferrer">View tx</a> : null}</div> : null}
         {error ? <div className="notice error">{error}</div> : null}
         <button className="button" type="button" onClick={withdraw} disabled={isPending || !balance || balance === BigInt(0)}>

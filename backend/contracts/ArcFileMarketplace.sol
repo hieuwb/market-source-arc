@@ -21,6 +21,7 @@ contract ArcFileMarketplace is Ownable, ReentrancyGuard {
     uint256 public constant MAX_FILE_REF_BYTES = 96;
     uint256 public listingCount;
     uint256 public platformFeeBps;
+    uint256 public withdrawFeeBps;
     address public treasury;
 
     mapping(uint256 listingId => Listing) private _listings;
@@ -37,8 +38,9 @@ contract ArcFileMarketplace is Ownable, ReentrancyGuard {
     event ListingUpdated(uint256 indexed listingId, uint256 price, string metadataURI, string fileCid, bool active);
     event ListingDeactivated(uint256 indexed listingId);
     event Purchased(uint256 indexed listingId, address indexed buyer, address indexed seller, uint256 price);
-    event Withdrawn(address indexed account, uint256 amount);
+    event Withdrawn(address indexed account, uint256 amount, uint256 fee);
     event PlatformFeeUpdated(uint256 platformFeeBps);
+    event WithdrawFeeUpdated(uint256 withdrawFeeBps);
     event TreasuryUpdated(address indexed treasury);
 
     error EmptyMetadataURI();
@@ -56,12 +58,14 @@ contract ArcFileMarketplace is Ownable, ReentrancyGuard {
     error NothingToWithdraw();
     error TransferFailed();
 
-    constructor(address initialTreasury, uint256 initialPlatformFeeBps) Ownable(msg.sender) {
+    constructor(address initialTreasury, uint256 initialPlatformFeeBps, uint256 initialWithdrawFeeBps) Ownable(msg.sender) {
         if (initialTreasury == address(0)) revert InvalidTreasury();
         if (initialPlatformFeeBps > MAX_PLATFORM_FEE_BPS) revert FeeTooHigh();
+        if (initialWithdrawFeeBps > MAX_PLATFORM_FEE_BPS) revert FeeTooHigh();
 
         treasury = initialTreasury;
         platformFeeBps = initialPlatformFeeBps;
+        withdrawFeeBps = initialWithdrawFeeBps;
     }
 
     function createListing(
@@ -143,19 +147,34 @@ contract ArcFileMarketplace is Ownable, ReentrancyGuard {
 
         _balances[msg.sender] = 0;
 
-        (bool ok, ) = payable(msg.sender).call{value: amount}("");
+        uint256 fee = msg.sender == treasury ? 0 : (amount * withdrawFeeBps) / 10_000;
+        uint256 payout = amount - fee;
+        if (fee > 0) {
+            _balances[treasury] += fee;
+        }
+
+        (bool ok, ) = payable(msg.sender).call{value: payout}("");
         if (!ok) {
             _balances[msg.sender] = amount;
+            if (fee > 0) {
+                _balances[treasury] -= fee;
+            }
             revert TransferFailed();
         }
 
-        emit Withdrawn(msg.sender, amount);
+        emit Withdrawn(msg.sender, payout, fee);
     }
 
     function setPlatformFeeBps(uint256 newPlatformFeeBps) external onlyOwner {
         if (newPlatformFeeBps > MAX_PLATFORM_FEE_BPS) revert FeeTooHigh();
         platformFeeBps = newPlatformFeeBps;
         emit PlatformFeeUpdated(newPlatformFeeBps);
+    }
+
+    function setWithdrawFeeBps(uint256 newWithdrawFeeBps) external onlyOwner {
+        if (newWithdrawFeeBps > MAX_PLATFORM_FEE_BPS) revert FeeTooHigh();
+        withdrawFeeBps = newWithdrawFeeBps;
+        emit WithdrawFeeUpdated(newWithdrawFeeBps);
     }
 
     function setTreasury(address newTreasury) external onlyOwner {

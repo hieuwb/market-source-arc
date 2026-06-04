@@ -5,7 +5,7 @@ describe("ArcFileMarketplace", function () {
   async function deployFixture() {
     const [owner, seller, buyer, treasury, other] = await ethers.getSigners();
     const Marketplace = await ethers.getContractFactory("ArcFileMarketplace");
-    const marketplace = await Marketplace.deploy(treasury.address, 250);
+    const marketplace = await Marketplace.deploy(treasury.address, 300, 300);
     await marketplace.waitForDeployment();
 
     return { marketplace, owner, seller, buyer, treasury, other };
@@ -61,8 +61,8 @@ describe("ArcFileMarketplace", function () {
       .withArgs(1, buyer.address, seller.address, price);
 
     expect(await marketplace.hasPurchased(1, buyer.address)).to.equal(true);
-    expect(await marketplace.withdrawableBalance(seller.address)).to.equal(ethers.parseEther("9.75"));
-    expect(await marketplace.withdrawableBalance(treasury.address)).to.equal(ethers.parseEther("0.25"));
+    expect(await marketplace.withdrawableBalance(seller.address)).to.equal(ethers.parseEther("9.7"));
+    expect(await marketplace.withdrawableBalance(treasury.address)).to.equal(ethers.parseEther("0.3"));
   });
 
   it("rejects incorrect purchase flows", async function () {
@@ -110,7 +110,7 @@ describe("ArcFileMarketplace", function () {
   });
 
   it("withdraws available balance", async function () {
-    const { marketplace, seller, buyer } = await deployFixture();
+    const { marketplace, seller, buyer, treasury } = await deployFixture();
     const price = ethers.parseEther("2");
 
     await marketplace.connect(seller).createListing("ipfs://metadata", "bafy-file", price);
@@ -118,8 +118,9 @@ describe("ArcFileMarketplace", function () {
 
     await expect(marketplace.connect(seller).withdraw()).to.changeEtherBalances(
       [marketplace, seller],
-      [-ethers.parseEther("1.95"), ethers.parseEther("1.95")]
+      [-ethers.parseEther("1.8818"), ethers.parseEther("1.8818")]
     );
+    expect(await marketplace.withdrawableBalance(treasury.address)).to.equal(ethers.parseEther("0.1182"));
     await expect(marketplace.connect(seller).withdraw()).to.be.revertedWithCustomError(
       marketplace,
       "NothingToWithdraw"
@@ -131,11 +132,14 @@ describe("ArcFileMarketplace", function () {
 
     await marketplace.setPlatformFeeBps(500);
     expect(await marketplace.platformFeeBps()).to.equal(500);
+    await marketplace.setWithdrawFeeBps(400);
+    expect(await marketplace.withdrawFeeBps()).to.equal(400);
 
     await marketplace.setTreasury(other.address);
     expect(await marketplace.treasury()).to.equal(other.address);
 
     await expect(marketplace.setPlatformFeeBps(1001)).to.be.revertedWithCustomError(marketplace, "FeeTooHigh");
+    await expect(marketplace.setWithdrawFeeBps(1001)).to.be.revertedWithCustomError(marketplace, "FeeTooHigh");
     await expect(marketplace.setTreasury(ethers.ZeroAddress)).to.be.revertedWithCustomError(
       marketplace,
       "InvalidTreasury"

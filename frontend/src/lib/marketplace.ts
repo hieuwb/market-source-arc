@@ -4,6 +4,7 @@ export const marketplaceAbi = [
     inputs: [
       { name: "initialTreasury", type: "address" },
       { name: "initialPlatformFeeBps", type: "uint256" },
+      { name: "initialWithdrawFeeBps", type: "uint256" },
     ],
     stateMutability: "nonpayable",
   },
@@ -73,10 +74,38 @@ export const marketplaceAbi = [
   },
   {
     type: "function",
+    name: "platformFeeBps",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
+  },
+  {
+    type: "function",
+    name: "setPlatformFeeBps",
+    inputs: [{ name: "newPlatformFeeBps", type: "uint256" }],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "setWithdrawFeeBps",
+    inputs: [{ name: "newWithdrawFeeBps", type: "uint256" }],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
     name: "withdraw",
     inputs: [],
     outputs: [],
     stateMutability: "nonpayable",
+  },
+  {
+    type: "function",
+    name: "withdrawFeeBps",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256" }],
+    stateMutability: "view",
   },
   {
     type: "function",
@@ -96,10 +125,20 @@ export const marketplaceAbi = [
     ],
     anonymous: false,
   },
+  {
+    type: "event",
+    name: "Withdrawn",
+    inputs: [
+      { name: "account", type: "address", indexed: true },
+      { name: "amount", type: "uint256", indexed: false },
+      { name: "fee", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
 ] as const;
 
 export const marketplaceAddress = (process.env.NEXT_PUBLIC_MARKETPLACE_ADDRESS ||
-  "0x33f3DBb47398cE84D2D9AEE26FDe547db74E9063") as `0x${string}` | undefined;
+  "0xBfc60B38fb89Aa828DF7Ff36597cDc3A4A21f62A") as `0x${string}` | undefined;
 
 export type Listing = {
   id: bigint;
