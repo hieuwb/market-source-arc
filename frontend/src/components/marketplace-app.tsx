@@ -3,6 +3,7 @@
 import { Boxes, FileUp, Sparkles, Store, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { formatEther, parseEther } from "viem";
 import { useReadContract, useReadContracts } from "wagmi";
 import { arcTestnet } from "@/lib/arc";
 import { readJsonUri } from "@/lib/ipfs";
@@ -23,6 +24,7 @@ import { WalletBar } from "@/components/wallet-bar";
 
 type Tab = "market" | "upload" | "profile";
 type CategoryFilter = "all" | ListingCategory;
+type SortMode = "newest" | "oldest" | "price-low" | "price-high" | "title";
 type MarketplaceAppProps = {
   section?: Tab;
 };
@@ -44,6 +46,10 @@ function normalizeListing(raw: unknown): Listing {
 export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [metadataById, setMetadataById] = useState<Record<string, FileMetadata | null>>({});
   const configured = isMarketplaceConfigured();
 
@@ -90,13 +96,65 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
 
   const activeListings = useMemo(() => listings.filter((listing) => listing.active), [listings]);
   const filteredListings = useMemo(() => {
-    if (categoryFilter === "all") return activeListings;
-    return activeListings.filter((listing) => {
+    const query = searchTerm.trim().toLowerCase();
+    let min: bigint | null = null;
+    let max: bigint | null = null;
+    try {
+      if (minPrice.trim()) min = parseEther(minPrice.trim());
+      if (maxPrice.trim()) max = parseEther(maxPrice.trim());
+    } catch {
+      min = null;
+      max = null;
+    }
+
+    const filtered = activeListings.filter((listing) => {
       const metadata = metadataById[listing.id.toString()];
-      return (metadata?.category || "source") === categoryFilter;
+      const category = metadata?.category || "source";
+      if (categoryFilter !== "all" && category !== categoryFilter) return false;
+      if (min !== null && listing.price < min) return false;
+      if (max !== null && listing.price > max) return false;
+      if (!query) return true;
+
+      const searchable = [
+        listing.id.toString(),
+        listing.seller,
+        listing.fileCid,
+        metadata?.title,
+        metadata?.description,
+        metadata?.fileName,
+        metadata?.sha256,
+        metadata?.fileHash,
+        category,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return searchable.includes(query);
     });
-  }, [activeListings, categoryFilter, metadataById]);
+
+    return [...filtered].sort((a, b) => {
+      const metaA = metadataById[a.id.toString()];
+      const metaB = metadataById[b.id.toString()];
+      if (sortMode === "oldest") return Number(a.id - b.id);
+      if (sortMode === "price-low") return a.price < b.price ? -1 : a.price > b.price ? 1 : 0;
+      if (sortMode === "price-high") return a.price > b.price ? -1 : a.price < b.price ? 1 : 0;
+      if (sortMode === "title") return (metaA?.title || "").localeCompare(metaB?.title || "");
+      return Number(b.id - a.id);
+    });
+  }, [activeListings, categoryFilter, maxPrice, metadataById, minPrice, searchTerm, sortMode]);
   const totalVolume = useMemo(() => listings.reduce((sum, listing) => sum + listing.price, BigInt(0)), [listings]);
+  const maxActivePrice = useMemo(
+    () => activeListings.reduce((max, listing) => (listing.price > max ? listing.price : max), BigInt(0)),
+    [activeListings]
+  );
+
+  function clearFilters() {
+    setCategoryFilter("all");
+    setSearchTerm("");
+    setMinPrice("");
+    setMaxPrice("");
+    setSortMode("newest");
+  }
 
   useEffect(() => {
     if (listings.length === 0) return;
@@ -230,9 +288,58 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
                 </button>
               ))}
             </div>
+            <div className="market-tools" aria-label="Search and filter marketplace">
+              <label className="market-search">
+                <span className="label">Search</span>
+                <input
+                  className="input"
+                  placeholder="Search title, file, seller, hash..."
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                />
+              </label>
+              <label className="market-tool-field">
+                <span className="label">Min USDC</span>
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  pattern="^[0-9]+(\\.[0-9]+)?$"
+                  placeholder="0"
+                  value={minPrice}
+                  onChange={(event) => setMinPrice(event.target.value)}
+                />
+              </label>
+              <label className="market-tool-field">
+                <span className="label">Max USDC</span>
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  pattern="^[0-9]+(\\.[0-9]+)?$"
+                  placeholder={maxActivePrice ? formatEther(maxActivePrice) : "1"}
+                  value={maxPrice}
+                  onChange={(event) => setMaxPrice(event.target.value)}
+                />
+              </label>
+              <label className="market-tool-field">
+                <span className="label">Sort</span>
+                <select className="input" value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
+                  <option value="newest">Newest</option>
+                  <option value="oldest">Oldest</option>
+                  <option value="price-low">Price low</option>
+                  <option value="price-high">Price high</option>
+                  <option value="title">Title A-Z</option>
+                </select>
+              </label>
+              <button className="button ghost market-clear" type="button" onClick={clearFilters}>
+                Clear
+              </button>
+            </div>
+            <div className="market-result-line">
+              Showing <strong>{filteredListings.length}</strong> of <strong>{activeListings.length}</strong> active listings
+            </div>
             {isLoading ? <div className="empty">Loading listings...</div> : null}
             {!isLoading && activeListings.length === 0 ? <div className="empty">No active listings yet.</div> : null}
-            {!isLoading && activeListings.length > 0 && filteredListings.length === 0 ? <div className="empty">No listings in this category yet.</div> : null}
+            {!isLoading && activeListings.length > 0 && filteredListings.length === 0 ? <div className="empty">No listings match these filters.</div> : null}
             <div className="grid market-grid">
               {filteredListings.map((listing) => (
                 <ListingCard key={listing.id.toString()} listing={listing} metadata={metadataById[listing.id.toString()]} onChanged={refresh} />
