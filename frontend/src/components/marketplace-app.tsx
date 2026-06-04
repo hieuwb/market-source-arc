@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Code2, FileUp, ShieldCheck, Sparkles, Store, UserRound, Zap } from "lucide-react";
+import { Boxes, FileUp, Sparkles, Store, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useReadContract, useReadContracts } from "wagmi";
@@ -10,7 +10,6 @@ import { FileMetadata, Listing, isMarketplaceConfigured, marketplaceAbi, marketp
 import { ListingCard } from "@/components/listing-card";
 import { LogoMark } from "@/components/logo-mark";
 import { ProfilePanel } from "@/components/profile-panel";
-import { SocialConnectPanel } from "@/components/social-connect-panel";
 import { UploadPanel } from "@/components/upload-panel";
 import { WalletBar } from "@/components/wallet-bar";
 
@@ -135,10 +134,10 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
               <Sparkles size={16} />
               Source commerce command center
             </div>
-            <h1>Trade compact source files with native Arc settlement.</h1>
+            <h1>Trade compact source files on Arc.</h1>
             <p>
-              List scripts, configs, snippets, and templates as inline source metadata.
-              Buyers settle in native USDC, sellers withdraw on-chain, and social identity travels with the wallet.
+              List scripts, configs, snippets, and templates as 8 KB inline metadata.
+              Buyers settle in native USDC; sellers withdraw on-chain.
             </p>
             <div className="market-hero-actions">
               <Link className="button market-cta" href="/marketplace/upload">
@@ -149,11 +148,6 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
                 <Zap size={18} />
                 Sync Market
               </button>
-            </div>
-            <div className="market-badges">
-              <span><ShieldCheck size={15} /> Arc Testnet</span>
-              <span><Code2 size={15} /> 8 KB inline source</span>
-              <span><Store size={15} /> Native USDC</span>
             </div>
           </div>
           <div className="market-hero-side">
@@ -171,7 +165,6 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
                 <small>Native USDC</small>
               </div>
             </div>
-            <SocialConnectPanel compact />
           </div>
         </section>
 

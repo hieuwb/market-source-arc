@@ -103,7 +103,15 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
   }
 
   if (!isConnected) {
-    return <div className="notice">Connect a wallet to view seller balance, created listings, and purchased files.</div>;
+    return (
+      <div className="profile-grid">
+        <section className="panel profile-panel">
+          <div className="panel-title">Profile</div>
+          <div className="notice">Connect a wallet to view seller balance, created listings, and purchased files.</div>
+          <SocialConnectPanel compact />
+        </section>
+      </div>
+    );
   }
 
   return (
