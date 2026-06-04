@@ -1,33 +1,21 @@
 "use client";
 
+import { upload } from "@vercel/blob/client";
 import { UploadCloud } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { parseEther } from "viem";
 import { useAccount, usePublicClient, useWriteContract } from "wagmi";
 import { arcExplorerTx, arcTestnet } from "@/lib/arc";
+import { encryptFileForStorage, maxEncryptedUploadBytes } from "@/lib/file-crypto";
 import { metadataToDataUri } from "@/lib/ipfs";
-import { isMarketplaceConfigured, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
+import { ListingCategory, isMarketplaceConfigured, listingCategories, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
 
 type UploadPanelProps = {
   onCreated: () => void;
 };
 
-const maxInlineFileBytes = 8 * 1024;
-
-async function sha256(file: File) {
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-function fileToDataUri(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => resolve(String(reader.result)));
-    reader.addEventListener("error", () => reject(new Error("Failed to read file.")));
-    reader.readAsDataURL(file);
-  });
+function safeBlobFileName(fileName: string) {
+  return fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "source-file";
 }
 
 export function UploadPanel({ onCreated }: UploadPanelProps) {
@@ -36,6 +24,7 @@ export function UploadPanel({ onCreated }: UploadPanelProps) {
   const { writeContractAsync, isPending } = useWriteContract();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState<ListingCategory>("source");
   const [price, setPrice] = useState("1");
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
@@ -64,31 +53,66 @@ export function UploadPanel({ onCreated }: UploadPanelProps) {
       setError("Arc RPC client is not ready.");
       return;
     }
-    if (file.size > maxInlineFileBytes) {
-      setError(`File is too large. Inline listings are limited to ${maxInlineFileBytes / 1024} KB so no storage token is required.`);
+    if (file.size > maxEncryptedUploadBytes) {
+      setError(`File is too large. Encrypted off-chain listings are limited to ${maxEncryptedUploadBytes / 1024 / 1024} MB.`);
       return;
     }
 
     try {
-      setStatus("Encoding small source file inline...");
-      const [digestHash, fileDataUri] = await Promise.all([sha256(file), fileToDataUri(file)]);
+      const uploadId = crypto.randomUUID();
+      setStatus("Encrypting file locally...");
+      const encrypted = await encryptFileForStorage(file);
+      setStatus("Uploading encrypted file to off-chain storage...");
+      const encryptedBlob = await upload(`encrypted/${uploadId}/${safeBlobFileName(file.name)}.bin`, encrypted.encryptedBlob, {
+        access: "private",
+        contentType: "application/octet-stream",
+        handleUploadUrl: "/api/storage/upload",
+      });
+      setStatus("Storing private file key...");
+      const keyResponse = await fetch("/api/storage/key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uploadId,
+          fileKeyBase64: encrypted.fileKeyBase64,
+          fileHash: encrypted.fileHash,
+          encryptedFileHash: encrypted.encryptedHash,
+          encryptedFileUrl: encryptedBlob.url,
+          encryptedFilePathname: encryptedBlob.pathname,
+          size: file.size,
+        }),
+      });
+      if (!keyResponse.ok) {
+        const body = (await keyResponse.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Failed to store encrypted file key.");
+      }
+
       const metadata = {
         title: title.trim(),
         description: description.trim(),
+        category,
         fileName: file.name,
         mimeType: file.type || "application/octet-stream",
         size: file.size,
-        fileCid: `sha256:${digestHash}`,
-        fileDataUri,
-        storageMode: "inline-data-uri",
-        maxInlineBytes: maxInlineFileBytes,
-        sha256: digestHash,
+        fileHash: encrypted.fileHash,
+        fileCid: `sha256:${encrypted.fileHash}`,
+        encryptedFileHash: encrypted.encryptedHash,
+        encryptedFileUrl: encryptedBlob.url,
+        encryptedFilePathname: encryptedBlob.pathname,
+        uploadId,
+        encryption: {
+          algorithm: "AES-GCM",
+          iv: encrypted.ivBase64,
+        },
+        storageMode: "encrypted-blob",
+        maxEncryptedBytes: maxEncryptedUploadBytes,
+        sha256: encrypted.fileHash,
         seller: address,
         createdAt: new Date().toISOString(),
       };
       const metadataUri = metadataToDataUri(metadata);
 
-      setStatus("Creating on-chain listing...");
+      setStatus("Creating on-chain listing with file hash...");
       const transactionHash = await writeContractAsync({
         address: marketplaceAddress,
         abi: marketplaceAbi,
@@ -102,6 +126,7 @@ export function UploadPanel({ onCreated }: UploadPanelProps) {
       setStatus("Listing created.");
       setTitle("");
       setDescription("");
+      setCategory("source");
       setPrice("1");
       setFile(null);
       onCreated();
@@ -129,11 +154,21 @@ export function UploadPanel({ onCreated }: UploadPanelProps) {
           <textarea className="textarea" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={500} />
         </label>
         <label className="field">
+          <span className="label">Category</span>
+          <select className="input" value={category} onChange={(event) => setCategory(event.target.value as ListingCategory)}>
+            {listingCategories.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
           <span className="label">Price, native USDC 18 decimals</span>
           <input className="input" value={price} onChange={(event) => setPrice(event.target.value)} inputMode="decimal" pattern="^[0-9]+(\\.[0-9]+)?$" required />
         </label>
         <label className="field">
-          <span className="label">Source file, max {maxInlineFileBytes / 1024} KB</span>
+          <span className="label">Source file, max {maxEncryptedUploadBytes / 1024 / 1024} MB</span>
           <input className="input" type="file" onChange={(event) => setFile(event.target.files?.[0] || null)} required />
         </label>
 

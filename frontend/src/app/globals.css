@@ -274,6 +274,17 @@ a {
   word-break: break-word;
 }
 
+.category-tag {
+  width: fit-content;
+  border: 1px solid rgba(17, 115, 95, 0.18);
+  background: rgba(17, 115, 95, 0.08);
+  color: var(--accent-strong);
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
 .listing-footer {
   margin-top: auto;
   display: flex;
@@ -534,6 +545,31 @@ a {
 
 .market-panel-header {
   background: rgba(255, 255, 255, 0.64);
+}
+
+.category-filter {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 14px 18px 0;
+}
+
+.category-pill {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.74);
+  color: var(--muted);
+  border-radius: 999px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.category-pill[data-active="true"] {
+  background: #151515;
+  border-color: #151515;
+  color: #fff;
 }
 
 .market-grid {

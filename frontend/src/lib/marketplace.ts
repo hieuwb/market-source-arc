@@ -115,17 +115,44 @@ export type Listing = {
 export type FileMetadata = {
   title: string;
   description: string;
+  category?: ListingCategory;
   fileName: string;
   mimeType: string;
   size: number;
+  fileHash?: string;
+  encryptedFileUrl?: string;
+  encryptedFilePathname?: string;
+  encryptedFileHash?: string;
+  uploadId?: string;
+  encryption?: {
+    algorithm: "AES-GCM";
+    iv: string;
+  };
   fileCid: string;
   fileDataUri?: string;
-  storageMode?: "inline-data-uri" | "ipfs";
+  storageMode?: "inline-data-uri" | "ipfs" | "encrypted-blob";
   maxInlineBytes?: number;
+  maxEncryptedBytes?: number;
   sha256?: string;
   seller: string;
   createdAt: string;
 };
+
+export type ListingCategory = "ai" | "ai-skill" | "ai-agents" | "scripts" | "document" | "source" | "other";
+
+export const listingCategories: Array<{ value: ListingCategory; label: string }> = [
+  { value: "ai", label: "AI" },
+  { value: "ai-skill", label: "AI Skill" },
+  { value: "ai-agents", label: "AI Agents" },
+  { value: "scripts", label: "Scripts" },
+  { value: "document", label: "Document" },
+  { value: "source", label: "Source" },
+  { value: "other", label: "Other" },
+];
+
+export function listingCategoryLabel(category?: ListingCategory) {
+  return listingCategories.find((item) => item.value === category)?.label || "Source";
+}
 
 export function isMarketplaceConfigured() {
   return Boolean(marketplaceAddress && /^0x[a-fA-F0-9]{40}$/.test(marketplaceAddress));

@@ -2,11 +2,13 @@
 
 import { Banknote, Download, RefreshCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useSignMessage, useWriteContract } from "wagmi";
 import { arcExplorerTx, arcTestnet } from "@/lib/arc";
+import { downloadEncryptedFile, downloadInlineFile, externalFileUrl, hasInlineDownload } from "@/lib/download";
 import { formatUsdc18, shortAddress } from "@/lib/format";
-import { ipfsToGateway } from "@/lib/ipfs";
+import { licenseHeader } from "@/lib/license";
 import { FileMetadata, Listing, isMarketplaceConfigured, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
+import { requestEncryptedFile } from "@/lib/unlock-client";
 import { SocialConnectPanel } from "@/components/social-connect-panel";
 
 type ProfilePanelProps = {
@@ -20,6 +22,7 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
   const { address, isConnected } = useAccount();
   const publicClient = usePublicClient({ chainId: arcTestnet.id });
   const { writeContractAsync, isPending } = useWriteContract();
+  const { signMessageAsync } = useSignMessage();
   const [purchasedIds, setPurchasedIds] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -102,6 +105,32 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
     }
   }
 
+  async function downloadPurchasedFile(listing: Listing, metadata: FileMetadata | null | undefined, fallbackDownloadUrl: string) {
+    setError("");
+    setStatus("");
+    try {
+      if (metadata?.storageMode === "encrypted-blob") {
+        if (!address) throw new Error("Connect wallet before downloading.");
+        setStatus("Unlocking buyer license...");
+        const { license, encryptedBuffer } = await requestEncryptedFile(address, listing.id.toString(), "on-chain-purchase", signMessageAsync);
+        setStatus("Decrypting file in browser...");
+        await downloadEncryptedFile(metadata, license.fileKeyBase64, licenseHeader(license), encryptedBuffer);
+        setStatus("Download ready.");
+        return;
+      }
+      if (metadata?.fileDataUri) {
+        downloadInlineFile(metadata);
+        return;
+      }
+      if (fallbackDownloadUrl) {
+        window.open(fallbackDownloadUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch (err) {
+      setStatus("");
+      setError(err instanceof Error ? err.message : "Download failed.");
+    }
+  }
+
   if (!isConnected) {
     return (
       <div className="profile-grid">
@@ -158,17 +187,20 @@ export function ProfilePanel({ listings, metadataById, refreshKey, onChanged }: 
           {purchasedListings.length === 0 ? <div className="notice">No purchases found for this wallet.</div> : null}
           {purchasedListings.map((listing) => {
             const metadata = metadataById[listing.id.toString()];
+            const fallbackDownloadUrl = externalFileUrl(listing.fileCid);
+            const fileReady = hasInlineDownload(metadata) || Boolean(fallbackDownloadUrl);
+            const downloadTitle = metadata?.title || `Download #${listing.id.toString()}`;
             return (
-              <a
+              <button
                 className="button secondary"
                 key={listing.id.toString()}
-                href={metadata?.fileDataUri || ipfsToGateway(listing.fileCid)}
-                target="_blank"
-                rel="noreferrer"
+                type="button"
+                disabled={!fileReady}
+                onClick={() => downloadPurchasedFile(listing, metadata, fallbackDownloadUrl)}
               >
                 <Download size={17} />
-                {metadata?.title || `Download #${listing.id.toString()}`}
-              </a>
+                {fileReady ? downloadTitle : "Loading file"}
+              </button>
             );
           })}
         </div>

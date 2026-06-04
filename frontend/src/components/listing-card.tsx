@@ -2,11 +2,13 @@
 
 import { Download, ShoppingCart } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useSignMessage, useSwitchChain, useWriteContract } from "wagmi";
 import { arcExplorerAddress, arcExplorerTx, arcTestnet } from "@/lib/arc";
+import { downloadEncryptedFile, downloadInlineFile, externalFileUrl, hasInlineDownload } from "@/lib/download";
 import { formatBytes, formatUsdc18, shortAddress } from "@/lib/format";
-import { ipfsToGateway } from "@/lib/ipfs";
-import { FileMetadata, Listing, isMarketplaceConfigured, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
+import { licenseHeader } from "@/lib/license";
+import { FileMetadata, Listing, isMarketplaceConfigured, listingCategoryLabel, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
+import { requestEncryptedFile, unlockLicenseKey } from "@/lib/unlock-client";
 
 type ListingCardProps = {
   listing: Listing;
@@ -15,14 +17,17 @@ type ListingCardProps = {
 };
 
 export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) {
-  const { address, isConnected } = useAccount();
+  const { address, chainId, isConnected } = useAccount();
   const publicClient = usePublicClient({ chainId: arcTestnet.id });
   const { writeContractAsync, isPending } = useWriteContract();
+  const { signMessageAsync } = useSignMessage();
+  const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState<`0x${string}` | "">("");
   const buyerAddress = address || "0x0000000000000000000000000000000000000000";
   const isSeller = address?.toLowerCase() === listing.seller.toLowerCase();
+  const wrongNetwork = isConnected && chainId !== arcTestnet.id;
 
   const { data: purchased, refetch } = useReadContract({
     address: marketplaceAddress,
@@ -36,10 +41,53 @@ export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) 
   });
 
   const canDownload = Boolean(purchased || isSeller);
-  const downloadUrl = useMemo(
-    () => metadata?.fileDataUri || ipfsToGateway(listing.fileCid),
-    [listing.fileCid, metadata?.fileDataUri]
-  );
+  const fallbackDownloadUrl = useMemo(() => externalFileUrl(listing.fileCid), [listing.fileCid]);
+  const fileReady = hasInlineDownload(metadata) || Boolean(fallbackDownloadUrl);
+
+  async function switchToArc() {
+    setError("");
+    setStatus("Switching to Arc Testnet...");
+    try {
+      await switchChainAsync({ chainId: arcTestnet.id });
+      setStatus("Arc Testnet selected. You can buy now.");
+    } catch (err) {
+      setStatus("");
+      setError(err instanceof Error ? err.message : "Network switch failed.");
+    }
+  }
+
+  async function unlockFileKey(purchaseRef: string) {
+    if (!address) throw new Error("Connect wallet before unlocking the file.");
+    return unlockLicenseKey(address, listing.id.toString(), purchaseRef, signMessageAsync);
+  }
+
+  async function downloadFile() {
+    setError("");
+    setStatus("");
+
+    try {
+      if (metadata?.storageMode === "encrypted-blob") {
+        if (!address) throw new Error("Connect wallet before downloading.");
+        setStatus("Unlocking buyer license...");
+        const { license, encryptedBuffer } = await requestEncryptedFile(address, listing.id.toString(), txHash || "on-chain-purchase", signMessageAsync);
+        setStatus("Decrypting file in browser...");
+        await downloadEncryptedFile(metadata, license.fileKeyBase64, licenseHeader(license), encryptedBuffer);
+        setStatus("Download ready.");
+        return;
+      }
+      if (metadata?.fileDataUri) {
+        downloadInlineFile(metadata);
+        return;
+      }
+      if (fallbackDownloadUrl) {
+        window.open(fallbackDownloadUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+      setError("File payload is not available yet. Refresh the marketplace after metadata finishes loading.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Download failed.");
+    }
+  }
 
   async function buyListing() {
     setError("");
@@ -48,6 +96,10 @@ export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) 
 
     if (!isConnected) {
       setError("Connect wallet before buying.");
+      return;
+    }
+    if (wrongNetwork) {
+      await switchToArc();
       return;
     }
     if (!isMarketplaceConfigured() || !marketplaceAddress) {
@@ -72,9 +124,15 @@ export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) 
       setTxHash(hash);
       setStatus("Waiting for Arc confirmation...");
       await publicClient.waitForTransactionReceipt({ hash });
-      setStatus("Purchase confirmed.");
+      setStatus("Purchase confirmed. Unlocking encrypted license...");
       await refetch();
       onChanged();
+      if (metadata?.storageMode === "encrypted-blob") {
+        await unlockFileKey(hash);
+        setStatus("Purchase confirmed. Buyer-bound license key saved.");
+      } else {
+        setStatus("Purchase confirmed.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Purchase failed.");
       setStatus("");
@@ -89,6 +147,7 @@ export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) 
       </div>
 
       <div className="listing-meta">
+        <span className="category-tag">{listingCategoryLabel(metadata?.category)}</span>
         <span>Seller: <a href={arcExplorerAddress(listing.seller)} target="_blank" rel="noreferrer">{shortAddress(listing.seller)}</a></span>
         <span>File: {metadata?.fileName || listing.fileCid}</span>
         {metadata ? <span>Size: {formatBytes(metadata.size)}</span> : null}
@@ -101,10 +160,15 @@ export function ListingCard({ listing, metadata, onChanged }: ListingCardProps) 
       <div className="listing-footer">
         <span className="price">{formatUsdc18(listing.price)} USDC</span>
         {canDownload ? (
-          <a className="button secondary" href={downloadUrl} target="_blank" rel="noreferrer" title="Download source file">
+          <button className="button secondary" type="button" onClick={downloadFile} disabled={!fileReady} title={fileReady ? "Download source file" : "File metadata is still loading"}>
             <Download size={17} />
-            Download
-          </a>
+            {fileReady ? "Download" : "Loading file"}
+          </button>
+        ) : wrongNetwork ? (
+          <button className="button" type="button" onClick={switchToArc} disabled={isSwitching} title="Switch to Arc Testnet">
+            <ShoppingCart size={17} />
+            Switch to Arc
+          </button>
         ) : (
           <button className="button" type="button" onClick={buyListing} disabled={!listing.active || isPending} title="Buy file">
             <ShoppingCart size={17} />

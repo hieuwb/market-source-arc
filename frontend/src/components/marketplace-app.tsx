@@ -6,7 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useReadContract, useReadContracts } from "wagmi";
 import { arcTestnet } from "@/lib/arc";
 import { readJsonUri } from "@/lib/ipfs";
-import { FileMetadata, Listing, isMarketplaceConfigured, marketplaceAbi, marketplaceAddress } from "@/lib/marketplace";
+import {
+  FileMetadata,
+  Listing,
+  ListingCategory,
+  isMarketplaceConfigured,
+  listingCategories,
+  marketplaceAbi,
+  marketplaceAddress,
+} from "@/lib/marketplace";
 import { ListingCard } from "@/components/listing-card";
 import { LogoMark } from "@/components/logo-mark";
 import { ProfilePanel } from "@/components/profile-panel";
@@ -14,6 +22,7 @@ import { UploadPanel } from "@/components/upload-panel";
 import { WalletBar } from "@/components/wallet-bar";
 
 type Tab = "market" | "upload" | "profile";
+type CategoryFilter = "all" | ListingCategory;
 type MarketplaceAppProps = {
   section?: Tab;
 };
@@ -34,6 +43,7 @@ function normalizeListing(raw: unknown): Listing {
 
 export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [metadataById, setMetadataById] = useState<Record<string, FileMetadata | null>>({});
   const configured = isMarketplaceConfigured();
 
@@ -79,6 +89,13 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
   }, [listingResults]);
 
   const activeListings = useMemo(() => listings.filter((listing) => listing.active), [listings]);
+  const filteredListings = useMemo(() => {
+    if (categoryFilter === "all") return activeListings;
+    return activeListings.filter((listing) => {
+      const metadata = metadataById[listing.id.toString()];
+      return (metadata?.category || "source") === categoryFilter;
+    });
+  }, [activeListings, categoryFilter, metadataById]);
   const totalVolume = useMemo(() => listings.reduce((sum, listing) => sum + listing.price, BigInt(0)), [listings]);
 
   useEffect(() => {
@@ -197,10 +214,27 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
                 Refresh
               </button>
             </div>
+            <div className="category-filter" aria-label="Filter marketplace by category">
+              <button className="category-pill" data-active={categoryFilter === "all"} type="button" onClick={() => setCategoryFilter("all")}>
+                All
+              </button>
+              {listingCategories.map((item) => (
+                <button
+                  className="category-pill"
+                  data-active={categoryFilter === item.value}
+                  key={item.value}
+                  type="button"
+                  onClick={() => setCategoryFilter(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
             {isLoading ? <div className="empty">Loading listings...</div> : null}
             {!isLoading && activeListings.length === 0 ? <div className="empty">No active listings yet.</div> : null}
+            {!isLoading && activeListings.length > 0 && filteredListings.length === 0 ? <div className="empty">No listings in this category yet.</div> : null}
             <div className="grid market-grid">
-              {activeListings.map((listing) => (
+              {filteredListings.map((listing) => (
                 <ListingCard key={listing.id.toString()} listing={listing} metadata={metadataById[listing.id.toString()]} onChanged={refresh} />
               ))}
             </div>
