@@ -211,8 +211,8 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
             </div>
             <h1>Trade compact source files on Arc.</h1>
             <p>
-              List scripts, configs, snippets, and templates as 8 KB inline metadata.
-              Buyers settle in native USDC; sellers withdraw on-chain.
+              List scripts, configs, snippets, and templates as encrypted files up to 5 MB.
+              Buyers settle in native USDC; sellers withdraw on-chain after marketplace fees.
             </p>
             <div className="market-hero-actions">
               <Link className="button market-cta" href="/marketplace/upload">
@@ -266,7 +266,7 @@ export function MarketplaceApp({ section = "market" }: MarketplaceAppProps) {
             <div className="panel-header market-panel-header">
               <div>
                 <div className="panel-title">Live Marketplace</div>
-                <div className="muted">Newest active inline source files listed on Arc.</div>
+                <div className="muted">Newest active encrypted source files listed on Arc.</div>
               </div>
               <button className="button ghost" type="button" onClick={refresh}>
                 Refresh

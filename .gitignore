@@ -9,5 +9,6 @@ coverage.json
 .env*.local
 *.log
 tsconfig.tsbuildinfo
+test-upload/
 
 .vercel

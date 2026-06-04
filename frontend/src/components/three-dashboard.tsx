@@ -32,12 +32,12 @@ const featuredSources = [
 
 const faqs = [
   {
-    question: "Why are files limited to 8 KB?",
-    answer: "Files are embedded as on-chain data URI metadata so the app does not need a storage token or provider account.",
+    question: "Why are files limited to 5 MB?",
+    answer: "Files are encrypted in the browser, stored in a private Blob store, and represented on-chain by compact metadata and hashes.",
   },
   {
     question: "What do buyers receive?",
-    answer: "After purchase, buyers can download the inline source file and verify the transaction on Arcscan.",
+    answer: "After purchase, buyers sign a wallet message to unlock a buyer-bound license key and decrypt the file in the browser.",
   },
   {
     question: "Which payment asset is used?",
@@ -200,7 +200,7 @@ export function ThreeDashboard() {
             <h1>Buy and sell compact source files with native USDC.</h1>
             <p>
               market-source-arc turns small scripts, configs, snippets, and templates into verifiable Arc Testnet listings.
-              No storage token, no external file account, just inline source metadata and on-chain purchase proof.
+              Files are encrypted off-chain, while purchase proof, file hashes, and seller balances stay verifiable on-chain.
             </p>
             <div className="dashboard-rating" aria-label="Marketplace rating">
               <span className="stars">
@@ -218,7 +218,7 @@ export function ThreeDashboard() {
                 <Store size={18} />
                 Start Marketplace
               </Link>
-              <a className="button secondary dashboard-outline" href="https://testnet.arcscan.app/address/0x33f3DBb47398cE84D2D9AEE26FDe547db74E9063" target="_blank" rel="noreferrer">
+              <a className="button secondary dashboard-outline" href="https://testnet.arcscan.app/address/0xBfc60B38fb89Aa828DF7Ff36597cDc3A4A21f62A" target="_blank" rel="noreferrer">
                 <ExternalLink size={17} />
                 View Contract
               </a>
@@ -226,7 +226,7 @@ export function ThreeDashboard() {
             <div className="dashboard-metrics">
               <span><ShieldCheck size={16} /> Arc Testnet</span>
               <span><Zap size={16} /> Native USDC</span>
-              <span><BadgeCheck size={16} /> 8 KB inline files</span>
+              <span><BadgeCheck size={16} /> 5 MB encrypted files</span>
             </div>
             <div className="founder-links" aria-label="Founder links">
               <a className="button ghost dashboard-founder" href="https://x.com/Hugh_0x" target="_blank" rel="noreferrer">

@@ -141,7 +141,7 @@ export function UploadPanel({ onCreated }: UploadPanelProps) {
       <div className="panel-header">
         <div>
           <div className="panel-title">Upload File</div>
-          <div className="muted">Small source files only, inline on-chain metadata, native USDC on Arc Testnet.</div>
+          <div className="muted">Encrypted off-chain files up to 5 MB, compact on-chain metadata, native USDC on Arc Testnet.</div>
         </div>
       </div>
       <form className="form" onSubmit={submit}>
